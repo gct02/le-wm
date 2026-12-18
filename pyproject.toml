@@ -4,10 +4,10 @@ version = "0.1.0"
 description = "LeWorldModel: stable end-to-end JEPA from pixels"
 requires-python = ">=3.10"
 
-# torch/torchvision are installed separately from the PyTorch index for the
-# chosen CUDA version (default 11.8): see setup.sh.
+# torch/torchvision come from the PyTorch CUDA 12.8 index: see setup.sh.
 dependencies = [
     "stable-worldmodel[train,env]==0.1.1"
+    "hdf5plugin"
 ]
 
 [build-system]
