@@ -8,11 +8,12 @@ from pathlib import Path
 import hydra
 import numpy as np
 import stable_pretraining as spt
+import stable_worldmodel as swm
 import torch
 from omegaconf import DictConfig, OmegaConf
 from sklearn import preprocessing
 from torchvision.transforms import v2 as transforms
-import stable_worldmodel as swm
+
 
 def img_transform(cfg):
     transform = transforms.Compose(
@@ -46,6 +47,7 @@ def get_dataset(cfg, dataset_name):
     )
     return dataset
 
+
 @hydra.main(version_base=None, config_path="./config/eval", config_name="pusht")
 def run(cfg: DictConfig):
     """Run evaluation of dinowm vs random policy."""
@@ -62,7 +64,6 @@ def run(cfg: DictConfig):
         "pixels": img_transform(cfg),
         "goal": img_transform(cfg),
     }
-
     dataset = get_dataset(cfg, cfg.eval.dataset_name)
     stats_dataset = dataset  # get_dataset(cfg, cfg.dataset.stats)
     col_name = "episode_idx" if "episode_idx" in dataset.column_names else "ep_idx"
@@ -95,7 +96,6 @@ def run(cfg: DictConfig):
         policy = swm.policy.WorldModelPolicy(
             solver=solver, config=config, process=process, transform=transform
         )
-
     else:
         policy = swm.policy.RandomPolicy()
 

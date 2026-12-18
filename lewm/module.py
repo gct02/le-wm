@@ -1,11 +1,13 @@
 import torch
-from torch import nn
+import torch.nn as nn
 import torch.nn.functional as F
 from einops import rearrange
+
 
 def modulate(x, shift, scale):
     """AdaLN-zero modulation"""
     return x * (1 + scale) + shift
+
 
 class SIGReg(torch.nn.Module):
     """Sketch Isotropic Gaussian Regularizer (single-GPU!)"""
@@ -34,6 +36,7 @@ class SIGReg(torch.nn.Module):
         err = (x_t.cos().mean(-3) - self.phi).square() + x_t.sin().mean(-3).square()
         statistic = (err @ self.weights) * proj.size(-2)
         return statistic.mean() # average over projections and time
+
     
 class FeedForward(nn.Module):
     """FeedForward network used in Transformers"""
@@ -73,9 +76,7 @@ class Attention(nn.Module):
         )
 
     def forward(self, x, causal=True):
-        """
-        x : (B, T, D)
-        """
+        """x : (B, T, D)"""
         x = self.norm(x)
         drop = self.dropout if self.training else 0.0
         qkv = self.to_qkv(x).chunk(3, dim=-1)  # q, k, v: (B, heads, T, dim_head)
@@ -152,29 +153,24 @@ class Transformer(nn.Module):
             if input_dim != hidden_dim
             else nn.Identity()
         )
-
         self.cond_proj = (
             nn.Linear(input_dim, hidden_dim)
             if input_dim != hidden_dim
             else nn.Identity()
         )
-
         self.output_proj = (
             nn.Linear(hidden_dim, output_dim)
             if hidden_dim != output_dim
             else nn.Identity()
         )
-
         for _ in range(depth):
             self.layers.append(
                 block_class(hidden_dim, heads, dim_head, mlp_dim, dropout)
             )
 
     def forward(self, x, c=None):
-
         if hasattr(self, "input_proj"):
             x = self.input_proj(x)
-
         if c is not None and hasattr(self, "cond_proj"):
             c = self.cond_proj(c)
 
@@ -185,6 +181,7 @@ class Transformer(nn.Module):
         if hasattr(self, "output_proj"):
             x = self.output_proj(x)
         return x
+
 
 class Embedder(nn.Module):
     def __init__(
@@ -235,9 +232,7 @@ class MLP(nn.Module):
         )
 
     def forward(self, x):
-        """
-        x: (B*T, D)
-        """
+        """x: (B*T, D)"""
         return self.net(x)
 
 

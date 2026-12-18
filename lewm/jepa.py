@@ -1,15 +1,14 @@
-"""JEPA Implementation"""
-
 import torch
 import torch.nn.functional as F
 from einops import rearrange
 from torch import nn
 
+
 def detach_clone(v):
     return v.detach().clone() if torch.is_tensor(v) else v
 
-class JEPA(nn.Module):
 
+class JEPA(nn.Module):
     def __init__(
         self,
         encoder,
@@ -19,7 +18,6 @@ class JEPA(nn.Module):
         pred_proj=None,
     ):
         super().__init__()
-
         self.encoder = encoder
         self.predictor = predictor
         self.action_encoder = action_encoder
@@ -30,18 +28,15 @@ class JEPA(nn.Module):
         """Encode observations and actions into embeddings.
         info: dict with pixels and action keys
         """
-
         pixels = info['pixels'].float()
         b = pixels.size(0)
-        pixels = rearrange(pixels, "b t ... -> (b t) ...") # flatten for encoding
+        pixels = rearrange(pixels, "b t ... -> (b t) ...")  # flatten for encoding
         output = self.encoder(pixels, interpolate_pos_encoding=True)
         pixels_emb = output.last_hidden_state[:, 0]  # cls token
         emb = self.projector(pixels_emb)
         info["emb"] = rearrange(emb, "(b t) d -> b t d", b=b)
-
         if "action" in info:
             info["act_emb"] = self.action_encoder(info["action"])
-
         return info
 
     def predict(self, emb, act_emb):
@@ -54,10 +49,10 @@ class JEPA(nn.Module):
         preds = rearrange(preds, "(b t) d -> b t d", b=emb.size(0))
         return preds
 
-    ####################
-    ## Inference only ##
-    ####################
-
+    # ---------------------------------------------------------------
+    # Inference only
+    # ---------------------------------------------------------------
+    
     def rollout(self, info, action_sequence, history_size: int = 3):
         """Rollout the model given an initial info dict and action sequence.
         pixels: (B, S, T, C, H, W)
@@ -65,7 +60,6 @@ class JEPA(nn.Module):
          - S is the number of action plan samples
          - T is the time horizon
         """
-
         assert "pixels" in info, "pixels not in info_dict"
         H = info["pixels"].size(2)
         B, S, T = action_sequence.shape[:3]
@@ -106,7 +100,6 @@ class JEPA(nn.Module):
         # unflatten batch and sample dimensions
         pred_rollout = rearrange(emb, "(b s) ... -> b s ...", b=B, s=S)
         info["predicted_emb"] = pred_rollout
-
         return info
 
     def criterion(self, info_dict: dict):
@@ -126,8 +119,8 @@ class JEPA(nn.Module):
         return cost
 
     def get_cost(self, info_dict: dict, action_candidates: torch.Tensor):
-        """ Compute the cost of action candidates given an info dict with goal and initial state."""
-
+        """Compute the cost of action candidates given an info dict 
+        with goal and initial state."""
         assert "goal" in info_dict, "goal not in info_dict"
 
         device = next(self.parameters()).device
@@ -149,5 +142,4 @@ class JEPA(nn.Module):
         info_dict = self.rollout(info_dict, action_candidates)
 
         cost = self.criterion(info_dict)
-        
         return cost

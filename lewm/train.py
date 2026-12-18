@@ -10,13 +10,16 @@ import torch
 from lightning.pytorch.loggers import WandbLogger
 from omegaconf import OmegaConf, open_dict
 
-from module import SIGReg
-from utils import get_column_normalizer, get_img_preprocessor, SaveCkptCallback
+from lewm.module import SIGReg
+from lewm.utils import (
+    get_column_normalizer, 
+    get_img_preprocessor, 
+    SaveCkptCallback
+)
 
 
 def lejepa_forward(self, batch, stage, cfg):
     """encode observations, predict next states, compute losses."""
-
     ctx_len = cfg.history_size
     n_preds = cfg.num_preds
     lambd = cfg.loss.sigreg.weight
@@ -46,10 +49,7 @@ def lejepa_forward(self, batch, stage, cfg):
 
 @hydra.main(version_base=None, config_path="./config/train", config_name="lewm")
 def run(cfg):
-    #########################
-    ##       dataset       ##
-    #########################
-
+    # --- 1. Dataset ---
     dataset_cfg = OmegaConf.to_container(cfg.data.dataset, resolve=True)
     dataset_name = dataset_cfg.pop("name")
     cache_dir = os.environ.get("LOCAL_DATASET_DIR", None)
@@ -74,16 +74,11 @@ def run(cfg):
     train_set, val_set = spt.data.random_split(
         dataset, lengths=[cfg.train_split, 1 - cfg.train_split], generator=rnd_gen
     )
-
     train = torch.utils.data.DataLoader(train_set, **cfg.loader,shuffle=True, drop_last=True, generator=rnd_gen)
     val = torch.utils.data.DataLoader(val_set, **cfg.loader, shuffle=False, drop_last=False)
     
-    ##############################
-    ##       model / optim      ##
-    ##############################
-
+    # 2. --- model / optim ---
     world_model = hydra.utils.instantiate(cfg.model)
-
     optimizers = {
         'model_opt': {
             "modules": 'model',
@@ -92,7 +87,6 @@ def run(cfg):
             "interval": "epoch",
         },
     }
-
     data_module = spt.data.DataModule(train=train, val=val)
     world_model = spt.Module(
         model = world_model,
@@ -100,11 +94,8 @@ def run(cfg):
         forward=partial(lejepa_forward, cfg=cfg),
         optim=optimizers,
     )
-
-    ##########################
-    ##       training       ##
-    ##########################
-
+    
+    # 3. --- training ---
     run_id = cfg.get("subdir") or ""
     run_dir = Path(swm.data.utils.get_cache_dir(sub_folder='checkpoints'), run_id)
 
@@ -120,7 +111,6 @@ def run(cfg):
     object_dump_callback = SaveCkptCallback(
         run_name=cfg.output_model_name, cfg=cfg.model, epoch_interval=1,
     )
-
     trainer = pl.Trainer(
         **cfg.trainer,
         callbacks=[object_dump_callback],
@@ -136,7 +126,6 @@ def run(cfg):
         data=data_module,
         ckpt_path=ckpt_path if ckpt_path.exists() else None,
     )
-
     manager()
     return
 
